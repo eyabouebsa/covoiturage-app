@@ -1,7 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-import 'services/auth_service.dart'; // <-- L'IMPORT
+import 'services/auth_service.dart';
+import 'services/trajet_service.dart'; // <-- NOUVEL IMPORT AJOUTÉ
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -25,11 +26,15 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const TestSupabasePage(),
+      // ⚠️ CHANGÉ ICI : on passe à l'écran de test des trajets
+      home: const TestTrajetPage(),
     );
   }
 }
 
+// ==========================================
+// VOTRE ANCIENNE CLASSE DE TEST AUTH (gardée au cas où)
+// ==========================================
 class TestSupabasePage extends StatefulWidget {
   const TestSupabasePage({super.key});
 
@@ -41,7 +46,6 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
   String _statusMessage = "Cliquez sur un bouton pour tester...";
   bool _isLoading = false;
 
-  // --- 1. TEST DE CONNEXION À LA BASE ---
   Future<void> testerConnexion() async {
     setState(() {
       _isLoading = true;
@@ -69,14 +73,12 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
     }
   }
 
-  // --- 2. TEST D'INSCRIPTION ---
   Future<void> testerInscription() async {
     setState(() {
       _isLoading = true;
       _statusMessage = "Inscription en cours...";
     });
 
-    // ⚠️ Mettez un email différent à chaque test pour éviter l'erreur "déjà utilisé"
     final emailUnique = 'eyabouebsa@gmail.com';
 
     final resultat = await AuthService().inscription(
@@ -97,7 +99,6 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
     });
   }
 
-  // --- 3. NOUVEAU : TEST DE CONNEXION (AUTH) ---
   Future<void> testerConnexionAuth() async {
     setState(() {
       _isLoading = true;
@@ -105,8 +106,8 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
     });
 
     final resultat = await AuthService().connexion(
-      email: 'eyabouebsa@gmail.com', // L'email de votre premier test
-      motDePasse: 'motdepasse123', // Le mot de passe utilisé
+      email: 'eyabouebsa@gmail.com',
+      motDePasse: 'motdepasse123',
     );
 
     setState(() {
@@ -169,6 +170,106 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
                   ),
                 ),
               ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// ==========================================
+// NOUVELLE CLASSE POUR TESTER LES TRAJETS
+// ==========================================
+class TestTrajetPage extends StatefulWidget {
+  const TestTrajetPage({super.key});
+
+  @override
+  State<TestTrajetPage> createState() => _TestTrajetPageState();
+}
+
+class _TestTrajetPageState extends State<TestTrajetPage> {
+  final TrajetService _trajetService = TrajetService();
+  String _message =
+      "Prêt à publier un trajet de test (Connectez-vous d'abord avec Auth)";
+  bool _isLoading = false;
+
+  Future<void> publierTest() async {
+    setState(() {
+      _isLoading = true;
+      _message = "Connexion puis publication en cours...";
+    });
+
+    // 1. On se connecte d'abord
+    final authResultat = await AuthService().connexion(
+      email: 'eyabouebsa@gmail.com',
+      motDePasse: 'motdepasse123',
+    );
+
+    if (authResultat != null) {
+      setState(() {
+        _isLoading = false;
+        _message = "❌ Échec de la connexion : $authResultat";
+      });
+      return;
+    }
+
+    // 2. On publie le trajet
+    final resultat = await _trajetService.publierTrajet(
+      depart: 'Tunis',
+      arrivee: 'Sousse',
+      dateHeure: DateTime.now().add(const Duration(days: 1)),
+      placesTotales: 4,
+      frais: 15.0,
+    );
+
+    setState(() {
+      _isLoading = false;
+      if (resultat == null) {
+        _message = "✅ Trajet publié avec succès !";
+      } else {
+        _message = "❌ Erreur : $resultat";
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Test Trajets'),
+        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
+      ),
+      body: Center(
+        child: Padding(
+          padding: const EdgeInsets.all(20.0),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const Icon(Icons.directions_car, size: 80, color: Colors.orange),
+              const SizedBox(height: 20),
+              Text(
+                _message,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 16),
+              ),
+              const SizedBox(height: 30),
+              if (_isLoading)
+                const CircularProgressIndicator()
+              else
+                ElevatedButton.icon(
+                  onPressed: publierTest,
+                  icon: const Icon(Icons.add_road),
+                  label: const Text('Publier un trajet Tunis -> Sousse'),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.orange,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                ),
             ],
           ),
         ),
