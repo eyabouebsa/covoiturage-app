@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import 'services/auth_service.dart'; // <-- L'IMPORT
+
 void main() async {
-  // Obligatoire pour initialiser les services avant de lancer l'app
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialisation de Supabase avec VOS clés
   await Supabase.initialize(
-    url: 'https://pkccgbiqoomvjxompfto.supabase.co', // Votre URL
-    anonKey: 'sb_publishable_Yt1gx1k3CCxKo6qldJgS1Q_FuYNlAjG', // Votre clé (qui commence par sb_publishable_...)
+    url: 'https://pkccgbiqoomvjxompfto.supabase.co',
+    anonKey: 'sb_publishable_Yt1gx1k3CCxKo6qldJgS1Q_FuYNlAjG',
   );
 
   runApp(const MyApp());
@@ -38,9 +38,10 @@ class TestSupabasePage extends StatefulWidget {
 }
 
 class _TestSupabasePageState extends State<TestSupabasePage> {
-  String _statusMessage = "Cliquez sur le bouton pour tester la connexion...";
+  String _statusMessage = "Cliquez sur un bouton pour tester...";
   bool _isLoading = false;
 
+  // --- 1. TEST DE CONNEXION À LA BASE ---
   Future<void> testerConnexion() async {
     setState(() {
       _isLoading = true;
@@ -48,7 +49,6 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
     });
 
     try {
-      // On essaie de récupérer les données de la table 'utilisateurs'
       final data = await Supabase.instance.client
           .from('utilisateurs')
           .select()
@@ -69,11 +69,61 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
     }
   }
 
+  // --- 2. TEST D'INSCRIPTION ---
+  Future<void> testerInscription() async {
+    setState(() {
+      _isLoading = true;
+      _statusMessage = "Inscription en cours...";
+    });
+
+    // ⚠️ Mettez un email différent à chaque test pour éviter l'erreur "déjà utilisé"
+    final emailUnique = 'eyabouebsa@gmail.com';
+
+    final resultat = await AuthService().inscription(
+      email: emailUnique,
+      motDePasse: 'motdepasse123',
+      nom: 'Eya Test',
+      telephone: '12345678',
+      role: 'passager',
+    );
+
+    setState(() {
+      _isLoading = false;
+      if (resultat == null) {
+        _statusMessage = "✅ Inscription réussie pour $emailUnique !";
+      } else {
+        _statusMessage = "❌ Erreur inscription : $resultat";
+      }
+    });
+  }
+
+  // --- 3. NOUVEAU : TEST DE CONNEXION (AUTH) ---
+  Future<void> testerConnexionAuth() async {
+    setState(() {
+      _isLoading = true;
+      _statusMessage = "Connexion en cours...";
+    });
+
+    final resultat = await AuthService().connexion(
+      email: 'eyabouebsa@gmail.com', // L'email de votre premier test
+      motDePasse: 'motdepasse123', // Le mot de passe utilisé
+    );
+
+    setState(() {
+      _isLoading = false;
+      if (resultat == null) {
+        _statusMessage = "✅ Connexion réussie ! Bienvenue Eya.";
+      } else {
+        _statusMessage = "❌ Erreur connexion : $resultat";
+      }
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Test Connexion Supabase'),
+        title: const Text('Test Auth Supabase'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
       ),
       body: Center(
@@ -92,18 +142,33 @@ class _TestSupabasePageState extends State<TestSupabasePage> {
               const SizedBox(height: 30),
               if (_isLoading)
                 const CircularProgressIndicator()
-              else
+              else ...[
                 ElevatedButton.icon(
                   onPressed: testerConnexion,
                   icon: const Icon(Icons.refresh),
-                  label: const Text('Tester la connexion à Supabase'),
+                  label: const Text('Tester la connexion à la BDD'),
+                ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: testerInscription,
+                  icon: const Icon(Icons.person_add),
+                  label: const Text("Tester l'inscription"),
                   style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
+                    backgroundColor: Colors.green,
+                    foregroundColor: Colors.white,
                   ),
                 ),
+                const SizedBox(height: 10),
+                ElevatedButton.icon(
+                  onPressed: testerConnexionAuth,
+                  icon: const Icon(Icons.login),
+                  label: const Text("Tester la connexion (Login)"),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                  ),
+                ),
+              ],
             ],
           ),
         ),
