@@ -3,7 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/auth_service.dart';
 import 'services/trajet_service.dart';
-import 'services/reservation_service.dart'; // <-- NOUVEL IMPORT AJOUTÉ
+import 'services/reservation_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,9 +45,9 @@ class TestTrajetPage extends StatefulWidget {
 class _TestTrajetPageState extends State<TestTrajetPage> {
   final TrajetService _trajetService = TrajetService();
   final AuthService _authService = AuthService();
-  final ReservationService _reservationService =
-      ReservationService(); // <-- AJOUTÉ
+  final ReservationService _reservationService = ReservationService();
 
+  List<Map<String, dynamic>> _mesReservations = [];
   List<Map<String, dynamic>> _trajets = [];
   String _message = "Chargement des trajets...";
   bool _isLoading = true;
@@ -58,7 +58,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     _chargerTrajets();
   }
 
-  // 1. Charger la liste des trajets depuis Supabase
+  // 1. Charger la liste des trajets
   Future<void> _chargerTrajets() async {
     setState(() {
       _isLoading = true;
@@ -75,20 +75,18 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     });
   }
 
-  // 2. Fonction pour publier un trajet (et se connecter)
+  // 2. Publier un trajet
   Future<void> publierTest() async {
     setState(() {
       _isLoading = true;
       _message = "Connexion puis publication...";
     });
 
-    // Se connecter
     await _authService.connexion(
       email: 'eyabouebsa@gmail.com',
       motDePasse: 'motdepasse123',
     );
 
-    // Publier un trajet
     final resultat = await _trajetService.publierTrajet(
       depart: 'Tunis',
       arrivee: 'Sousse',
@@ -107,9 +105,8 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     }
   }
 
-  // 3. Fonction pour faire une demande de réservation
+  // 3. Demander une place (Passager)
   Future<void> demanderPlace(String trajetId) async {
-    // Connexion auto pour le test (à retirer plus tard)
     await _authService.connexion(
       email: 'eyabouebsa@gmail.com',
       motDePasse: 'motdepasse123',
@@ -133,10 +130,10 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     }
   }
 
-  // 4. Fonction pour voir les demandes reçues et les accepter (Conducteur)
+  // 4. Voir les demandes reçues (Conducteur)
   Future<void> voirDemandes() async {
     if (_trajets.isEmpty) return;
-    final trajetId = _trajets[0]['id']; // On prend le premier trajet
+    final trajetId = _trajets[0]['id'];
 
     final demandes = await _reservationService.getDemandesRecues(trajetId);
 
@@ -149,7 +146,6 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
       return;
     }
 
-    // On affiche une petite pop-up pour accepter
     showDialog(
       context: context,
       builder: (context) {
@@ -174,9 +170,9 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                             reservationId: demande['id'],
                             trajetId: trajetId,
                           );
-                      Navigator.pop(context); // Fermer la pop-up
+                      Navigator.pop(context);
                       if (resultat == null) {
-                        _chargerTrajets(); // Rafraîchir la liste
+                        _chargerTrajets();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
@@ -204,6 +200,60 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     );
   }
 
+  // 5. Voir MES réservations (Passager) <-- BIEN PLACÉE ICI
+  Future<void> chargerMesReservations() async {
+    final reservations = await _reservationService.getMesReservations();
+    setState(() {
+      _mesReservations = reservations;
+    });
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Mes réservations'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: _mesReservations.isEmpty
+                ? const Text("Aucune réservation pour le moment.")
+                : ListView.builder(
+                    shrinkWrap: true,
+                    itemCount: _mesReservations.length,
+                    itemBuilder: (context, index) {
+                      final res = _mesReservations[index];
+                      final trajet = res['trajets'];
+                      return ListTile(
+                        title: Text(
+                          "${trajet['depart']} ➔ ${trajet['arrivee']}",
+                        ),
+                        subtitle: Text("Statut : ${res['statut']}"),
+                        leading: Icon(
+                          res['statut'] == 'acceptee'
+                              ? Icons.check_circle
+                              : res['statut'] == 'en_attente'
+                              ? Icons.access_time
+                              : Icons.cancel,
+                          color: res['statut'] == 'acceptee'
+                              ? Colors.green
+                              : res['statut'] == 'en_attente'
+                              ? Colors.orange
+                              : Colors.red,
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Fermer'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -219,7 +269,6 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
       ),
       body: Column(
         children: [
-          // Zone des boutons de test
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
@@ -243,9 +292,18 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                     ElevatedButton.icon(
                       onPressed: _isLoading ? null : voirDemandes,
                       icon: const Icon(Icons.list),
-                      label: const Text('Voir les demandes reçues'),
+                      label: const Text('Voir les demandes'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.purple,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _isLoading ? null : chargerMesReservations,
+                      icon: const Icon(Icons.confirmation_number),
+                      label: const Text('Mes réservations'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.teal,
                         foregroundColor: Colors.white,
                       ),
                     ),
@@ -255,8 +313,6 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
             ),
           ),
           const Divider(),
-
-          // Liste des trajets
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
@@ -318,7 +374,6 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                                 ),
                               ),
                               const SizedBox(height: 8),
-                              // BOUTON DE RÉSERVATION
                               ElevatedButton.icon(
                                 onPressed: () => demanderPlace(trajet['id']),
                                 icon: const Icon(Icons.check),

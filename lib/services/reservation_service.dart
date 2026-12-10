@@ -123,4 +123,26 @@ class ReservationService {
       return e.toString();
     }
   }
+
+  // ==========================================
+  // 6. RÉCUPÉRER MES RÉSERVATIONS (Passager)
+  // ==========================================
+  Future<List<Map<String, dynamic>>> getMesReservations() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) return [];
+
+      // On récupère les réservations du passager connecté, avec les infos du trajet
+      final data = await supabase
+          .from('reservations')
+          .select('*, trajets(depart, arrivee, date_heure, conducteur_id)')
+          .eq('passager_id', user.id)
+          .order('created_at', ascending: false);
+
+      return data;
+    } catch (e) {
+      print("Erreur mes réservations : $e");
+      return [];
+    }
+  }
 }
