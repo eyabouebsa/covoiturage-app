@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:covoiturage_app/lib/theme/app_theme.dart';
+import 'package:covoiturage_app/theme/app_theme.dart';
 
 /// Temporary stand-in for the 12 CDC screens not built yet.
 /// `owner` tells teammates who connects the real logic.

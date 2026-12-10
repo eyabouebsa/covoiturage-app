@@ -1,5 +1,5 @@
-import 'package:covoiturage_app/lib/models/trip.dart';
-import 'package:covoiturage_app/lib/services/trip_repository.dart';
+import 'package:covoiturage_app/models/trip.dart';
+import 'package:covoiturage_app/services/trip_repository.dart';
 
 /// MOCK DATA ONLY. Nothing here touches Supabase.
 /// Remove from main.dart once Eya's SupabaseTripRepository is ready.

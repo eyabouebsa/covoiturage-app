@@ -1,6 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:covoiturage_app/lib/models/trip.dart';
-import 'package:covoiturage_app/lib/services/trip_repository.dart';
+import 'package:covoiturage_app/models/trip.dart';
+import 'package:covoiturage_app/services/trip_repository.dart';
 
 /// The three states from the course (chap. 5, §7.3).
 enum LoadStatus { loading, success, error }

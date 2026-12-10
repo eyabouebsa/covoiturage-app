@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:covoiturage_app/lib/screens/placeholder_screen.dart';
-import 'package:covoiturage_app/lib/screens/results_screen.dart';
+import 'package:covoiturage_app/screens/auth_screen.dart';
+import 'package:covoiturage_app/screens/home_screen.dart';
+import 'package:covoiturage_app/screens/placeholder_screen.dart';
+import 'package:covoiturage_app/screens/profile_screen.dart';
+import 'package:covoiturage_app/screens/results_screen.dart';
 
 /// The 12 screens of the CDC (section 5).
 class Routes {
@@ -23,11 +26,13 @@ Route<dynamic> onGenerateRoute(RouteSettings settings) {
       PlaceholderScreen(title: title, owner: owner);
 
   final Widget page = switch (settings.name) {
+    // '/' is what Flutter web asks for at startup.
+    Routes.login || '/' => const AuthScreen(),
+    Routes.home => const HomeScreen(),
     Routes.results => const ResultsScreen(),
-    Routes.home => screen('Accueil', 'Emna (UI)'),
-    Routes.login => screen('Connexion / inscription', 'Eya (auth)'),
+    Routes.profile => const ProfileScreen(),
     Routes.tripDetail => screen('Détail du trajet', 'Emna (UI) + Eya (demande)'),
-    Routes.ticket => screen('Billet QR', 'Rihem'),
+    Routes.ticket => screen('Bcleaillet QR', 'Rihem'),
     Routes.scan => screen('Scan conducteur', 'Rihem'),
     Routes.publish => screen('Publier un trajet', 'Eya'),
     Routes.myTrips => screen('Mes trajets', 'Eya'),
@@ -35,7 +40,6 @@ Route<dynamic> onGenerateRoute(RouteSettings settings) {
     Routes.verification =>
       screen('Vérification du conducteur', 'Emna (UI) + Eya (stockage)'),
     Routes.review => screen('Évaluer / signaler', 'Rihem'),
-    Routes.profile => screen('Profil', 'Emna (UI)'),
     _ => screen('Introuvable', '-'),
   };
 
