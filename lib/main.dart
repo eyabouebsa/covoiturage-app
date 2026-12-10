@@ -1,45 +1,62 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
-import 'package:provider/provider.dart';
-import 'package:covoiturage_app/app/routes.dart';
-import 'package:covoiturage_app/providers/session_provider.dart';
-import 'package:covoiturage_app/providers/trips_provider.dart';
-import 'package:covoiturage_app/services/auth_repository.dart';
-import 'package:covoiturage_app/services/fake_auth_repository.dart';
-import 'package:covoiturage_app/services/fake_trip_repository.dart';
-import 'package:covoiturage_app/services/trip_repository.dart';
-import 'package:covoiturage_app/theme/app_theme.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
-  // Eya: Supabase.initialize(...) goes here once the keys are agreed
-  // (make main async and call WidgetsFlutterBinding.ensureInitialized()).
-  runApp(const CovoiturageApp());
-}
+import 'app.dart';
+import 'core/config/app_config.dart';
+import 'core/utils/app_logger.dart';
 
-class CovoiturageApp extends StatelessWidget {
-  const CovoiturageApp({super.key});
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  _installErrorHandlers();
 
-  @override
-  Widget build(BuildContext context) {
-    return MultiProvider(
-      providers: [
-        // SWAP POINTS: replace each Fake* with the Supabase version
-        // when Eya's implementations exist. No screen needs to change.
-        Provider<AuthRepository>(create: (_) => FakeAuthRepository()),
-        Provider<TripRepository>(create: (_) => FakeTripRepository()),
-        ChangeNotifierProvider(
-          create: (ctx) => SessionProvider(ctx.read<AuthRepository>()),
-        ),
-        ChangeNotifierProvider(
-          create: (ctx) => TripsProvider(ctx.read<TripRepository>())..load(),
-        ),
-      ],
-      child: MaterialApp(
-        title: 'Covoiturage',
-        debugShowCheckedModeBanner: false,
-        theme: AppTheme.light,
-        initialRoute: Routes.login,
-        onGenerateRoute: onGenerateRoute,
-      ),
+  const config = AppConfig.fromEnvironment();
+  if (config.hasPartialSupabaseConfiguration) {
+    throw StateError(
+      'SUPABASE_URL must be configured when SUPABASE_PUBLISHABLE_KEY is provided.',
     );
   }
+
+  if (config.hasSupabaseConfiguration) {
+    final url = Uri.tryParse(config.supabaseUrl);
+    if (url == null ||
+        !url.hasAuthority ||
+        (url.scheme != 'https' && url.scheme != 'http')) {
+      throw ArgumentError.value(
+        config.supabaseUrl,
+        'SUPABASE_URL',
+        'Expected an absolute http(s) URL.',
+      );
+    }
+
+    await Supabase.initialize(
+      url: config.supabaseUrl,
+      publishableKey: config.supabasePublishableKey,
+    );
+    AppLogger.info('Supabase initialized from runtime configuration.');
+  } else {
+    AppLogger.warning(
+      'SUPABASE_PUBLISHABLE_KEY is missing. Supabase-backed operations are unavailable.',
+    );
+  }
+
+  runApp(const ProviderScope(child: WassalniApp()));
+}
+
+void _installErrorHandlers() {
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    AppLogger.error(
+      'Flutter framework error',
+      details.exception,
+      details.stack ?? StackTrace.current,
+    );
+  };
+
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    AppLogger.error('Uncaught platform error', error, stackTrace);
+    return false;
+  };
 }
