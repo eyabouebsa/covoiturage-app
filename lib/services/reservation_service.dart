@@ -145,4 +145,32 @@ class ReservationService {
       return [];
     }
   }
+
+  // ==========================================
+  // 7. MARQUER UN PASSAGER COMME EMBARQUÉ (Pour Rihem - Scan QR)
+  // ==========================================
+  Future<String?> marquerEmbarque(String reservationId) async {
+    try {
+      // On vérifie que la réservation existe et qu'elle est acceptée
+      final reservation = await supabase
+          .from('reservations')
+          .select('statut')
+          .eq('id', reservationId)
+          .single();
+
+      if (reservation['statut'] != 'acceptee') {
+        return "Cette réservation n'est pas acceptée, impossible de scanner.";
+      }
+
+      // On passe le statut à "embarque"
+      await supabase
+          .from('reservations')
+          .update({'statut': 'embarque'})
+          .eq('id', reservationId);
+
+      return null; // Succès
+    } catch (e) {
+      return e.toString();
+    }
+  }
 }
