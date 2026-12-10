@@ -29,14 +29,13 @@ class MyApp extends StatelessWidget {
         useMaterial3: true,
       ),
       home: const LoginPage(),
-      // ⚠️ AJOUTEZ CES ROUTES ICI
       routes: {'/home': (context) => const TestTrajetPage()},
     );
   }
 }
 
 // ==========================================
-// ÉCRAN DE TEST : RECHERCHE, PUBLICATION ET RÉSERVATION
+// ÉCRAN DE TEST
 // ==========================================
 class TestTrajetPage extends StatefulWidget {
   const TestTrajetPage({super.key});
@@ -78,17 +77,12 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     });
   }
 
-  // 2. Publier un trajet
+  // 2. Publier un trajet (Plus de connexion auto !)
   Future<void> publierTest() async {
     setState(() {
       _isLoading = true;
-      _message = "Connexion puis publication...";
+      _message = "Publication en cours...";
     });
-
-    await _authService.connexion(
-      email: 'eyabouebsa@gmail.com',
-      motDePasse: 'motdepasse123',
-    );
 
     final resultat = await _trajetService.publierTrajet(
       depart: 'Tunis',
@@ -108,13 +102,8 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     }
   }
 
-  // 3. Demander une place (Passager)
+  // 3. Demander une place (Plus de connexion auto !)
   Future<void> demanderPlace(String trajetId) async {
-    await _authService.connexion(
-      email: 'eyabouebsa@gmail.com',
-      motDePasse: 'motdepasse123',
-    );
-
     final resultat = await _reservationService.demanderReservation(
       trajetId: trajetId,
     );
@@ -133,7 +122,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     }
   }
 
-  // 4. Voir les demandes reçues (Conducteur)
+  // 4. Voir les demandes reçues
   Future<void> voirDemandes() async {
     if (_trajets.isEmpty) return;
     final trajetId = _trajets[0]['id'];
@@ -178,9 +167,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                         _chargerTrajets();
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
-                            content: Text(
-                              '✅ Demande acceptée, place décomptée !',
-                            ),
+                            content: Text('✅ Demande acceptée !'),
                             backgroundColor: Colors.green,
                           ),
                         );
@@ -203,7 +190,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     );
   }
 
-  // 5. Voir MES réservations (Passager)
+  // 5. Voir MES réservations
   Future<void> chargerMesReservations() async {
     final reservations = await _reservationService.getMesReservations();
     setState(() {
@@ -242,6 +229,37 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                               ? Colors.orange
                               : Colors.red,
                         ),
+                        trailing:
+                            (res['statut'] == 'en_attente' ||
+                                res['statut'] == 'acceptee')
+                            ? TextButton(
+                                onPressed: () async {
+                                  final resultat = await _reservationService
+                                      .annulerDemande(res['id']);
+                                  Navigator.pop(context);
+                                  if (resultat == null) {
+                                    _chargerTrajets();
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text('✅ Réservation annulée.'),
+                                        backgroundColor: Colors.green,
+                                      ),
+                                    );
+                                  } else {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text('❌ $resultat'),
+                                        backgroundColor: Colors.red,
+                                      ),
+                                    );
+                                  }
+                                },
+                                child: const Text(
+                                  'Annuler',
+                                  style: TextStyle(color: Colors.red),
+                                ),
+                              )
+                            : null,
                       );
                     },
                   ),
@@ -257,7 +275,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     );
   }
 
-  // 6. Afficher le profil et permettre la déconnexion
+  // 6. Afficher le profil
   Future<void> afficherProfil() async {
     final userData = await _authService.getUtilisateurActuel();
 
@@ -298,7 +316,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                 Navigator.pop(context);
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                    content: Text('✅ Déconnecté avec succès.'),
+                    content: Text('✅ Déconnecté.'),
                     backgroundColor: Colors.green,
                   ),
                 );
@@ -318,7 +336,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Covoiturage - Test Complet'),
+        title: const Text('Covoiturage'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
@@ -367,7 +385,6 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                         foregroundColor: Colors.white,
                       ),
                     ),
-                    // BOUTON MON PROFIL BIEN PLACÉ DANS LE WRAP
                     ElevatedButton.icon(
                       onPressed: _isLoading ? null : afficherProfil,
                       icon: const Icon(Icons.person),

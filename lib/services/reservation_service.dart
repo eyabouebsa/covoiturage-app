@@ -37,16 +37,42 @@ class ReservationService {
     }
   }
 
-  // ==========================================
-  // 2. ANNULER UNE DEMANDE (Passager)
-  // ==========================================
+  // 2. ANNULER UNE DEMANDE (Passager) - Version complète
   Future<String?> annulerDemande(String reservationId) async {
     try {
+      // A. On récupère la réservation pour savoir son statut et son trajet
+      final reservation = await supabase
+          .from('reservations')
+          .select('statut, trajet_id')
+          .eq('id', reservationId)
+          .single();
+
+      final statutActuel = reservation['statut'];
+      final trajetId = reservation['trajet_id'];
+
+      // B. On met à jour le statut de la réservation
       await supabase
           .from('reservations')
           .update({'statut': 'annulee'})
           .eq('id', reservationId);
-      return null;
+
+      // C. Si la demande était déjà acceptée, on recrédite la place (E6)
+      if (statutActuel == 'acceptee') {
+        final trajet = await supabase
+            .from('trajets')
+            .select('places_restantes')
+            .eq('id', trajetId)
+            .single();
+
+        final placesActuelles = trajet['places_restantes'] as int;
+
+        await supabase
+            .from('trajets')
+            .update({'places_restantes': placesActuelles + 1})
+            .eq('id', trajetId);
+      }
+
+      return null; // Succès
     } catch (e) {
       return e.toString();
     }
