@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'services/auth_service.dart';
-import 'services/trajet_service.dart'; 
+import 'services/trajet_service.dart';
+import 'services/reservation_service.dart'; // <-- NOUVEL IMPORT AJOUTÉ
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,13 +27,13 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const TestTrajetPage(), // L'écran de test
+      home: const TestTrajetPage(),
     );
   }
 }
 
 // ==========================================
-// ÉCRAN DE TEST : RECHERCHE ET PUBLICATION
+// ÉCRAN DE TEST : RECHERCHE, PUBLICATION ET RÉSERVATION
 // ==========================================
 class TestTrajetPage extends StatefulWidget {
   const TestTrajetPage({super.key});
@@ -44,7 +45,9 @@ class TestTrajetPage extends StatefulWidget {
 class _TestTrajetPageState extends State<TestTrajetPage> {
   final TrajetService _trajetService = TrajetService();
   final AuthService _authService = AuthService();
-  
+  final ReservationService _reservationService =
+      ReservationService(); // <-- AJOUTÉ
+
   List<Map<String, dynamic>> _trajets = [];
   String _message = "Chargement des trajets...";
   bool _isLoading = true;
@@ -62,17 +65,17 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     });
 
     final trajets = await _trajetService.rechercherTrajets();
-    
+
     setState(() {
       _trajets = trajets;
       _isLoading = false;
-      _message = _trajets.isEmpty 
-          ? "Aucun trajet trouvé. Publiez-en un !" 
+      _message = _trajets.isEmpty
+          ? "Aucun trajet trouvé. Publiez-en un !"
           : "${_trajets.length} trajet(s) disponible(s)";
     });
   }
 
-  // 2. Fonction pour publier et rafraîchir la liste
+  // 2. Fonction pour publier un trajet (et se connecter)
   Future<void> publierTest() async {
     setState(() {
       _isLoading = true;
@@ -95,7 +98,6 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     );
 
     if (resultat == null) {
-      // Si réussi, on recharge la liste
       await _chargerTrajets();
     } else {
       setState(() {
@@ -105,80 +107,233 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     }
   }
 
+  // 3. Fonction pour faire une demande de réservation
+  Future<void> demanderPlace(String trajetId) async {
+    // Connexion auto pour le test (à retirer plus tard)
+    await _authService.connexion(
+      email: 'eyabouebsa@gmail.com',
+      motDePasse: 'motdepasse123',
+    );
+
+    final resultat = await _reservationService.demanderReservation(
+      trajetId: trajetId,
+    );
+
+    if (resultat == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('✅ Demande envoyée avec succès !'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('❌ $resultat'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  // 4. Fonction pour voir les demandes reçues et les accepter (Conducteur)
+  Future<void> voirDemandes() async {
+    if (_trajets.isEmpty) return;
+    final trajetId = _trajets[0]['id']; // On prend le premier trajet
+
+    final demandes = await _reservationService.getDemandesRecues(trajetId);
+
+    if (demandes.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Aucune demande en attente pour ce trajet.'),
+        ),
+      );
+      return;
+    }
+
+    // On affiche une petite pop-up pour accepter
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Demandes reçues'),
+          content: SizedBox(
+            width: double.maxFinite,
+            child: ListView.builder(
+              shrinkWrap: true,
+              itemCount: demandes.length,
+              itemBuilder: (context, index) {
+                final demande = demandes[index];
+                final passager = demande['utilisateurs'];
+                return ListTile(
+                  title: Text(passager?['nom'] ?? 'Inconnu'),
+                  subtitle: Text(passager?['telephone'] ?? ''),
+                  trailing: ElevatedButton(
+                    child: const Text('Accepter'),
+                    onPressed: () async {
+                      final resultat = await _reservationService
+                          .accepterDemande(
+                            reservationId: demande['id'],
+                            trajetId: trajetId,
+                          );
+                      Navigator.pop(context); // Fermer la pop-up
+                      if (resultat == null) {
+                        _chargerTrajets(); // Rafraîchir la liste
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text(
+                              '✅ Demande acceptée, place décomptée !',
+                            ),
+                            backgroundColor: Colors.green,
+                          ),
+                        );
+                      } else {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text('❌ $resultat'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                    },
+                  ),
+                );
+              },
+            ),
+          ),
+        );
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Covoiturage - Recherche'),
+        title: const Text('Covoiturage - Test Complet'),
         backgroundColor: Theme.of(context).colorScheme.inversePrimary,
         actions: [
           IconButton(
             icon: const Icon(Icons.refresh),
             onPressed: _chargerTrajets,
-          )
+          ),
         ],
       ),
       body: Column(
         children: [
-          // Zone de message et bouton publier
+          // Zone des boutons de test
           Padding(
             padding: const EdgeInsets.all(16.0),
             child: Column(
               children: [
                 Text(_message, style: const TextStyle(fontSize: 16)),
                 const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: _isLoading ? null : publierTest,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Publier un trajet (Tunis -> Sousse)'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.orange,
-                    foregroundColor: Colors.white,
-                  ),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: _isLoading ? null : publierTest,
+                      icon: const Icon(Icons.add),
+                      label: const Text('Publier un trajet'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.orange,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    ElevatedButton.icon(
+                      onPressed: _isLoading ? null : voirDemandes,
+                      icon: const Icon(Icons.list),
+                      label: const Text('Voir les demandes reçues'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.purple,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
           ),
           const Divider(),
-          
+
           // Liste des trajets
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _trajets.isEmpty
-                    ? const Center(child: Text("Aucun trajet pour le moment."))
-                    : ListView.builder(
-                        itemCount: _trajets.length,
-                        itemBuilder: (context, index) {
-                          final trajet = _trajets[index];
-                          // On récupère le nom du conducteur grâce à la jointure dans trajet_service
-                          final conducteur = trajet['utilisateurs'];
-                          final nomConducteur = conducteur != null ? conducteur['nom'] : 'Inconnu';
-                          final estVerifie = conducteur != null && conducteur['statut_verification'] == 'verifie';
+                ? const Center(child: Text("Aucun trajet pour le moment."))
+                : ListView.builder(
+                    itemCount: _trajets.length,
+                    itemBuilder: (context, index) {
+                      final trajet = _trajets[index];
+                      final conducteur = trajet['utilisateurs'];
+                      final nomConducteur = conducteur != null
+                          ? conducteur['nom']
+                          : 'Inconnu';
+                      final estVerifie =
+                          conducteur != null &&
+                          conducteur['statut_verification'] == 'verifie';
 
-                          return Card(
-                            margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                            child: ListTile(
-                              leading: const Icon(Icons.directions_car, color: Colors.blue, size: 40),
-                              title: Text("${trajet['depart']} ➔ ${trajet['arrivee']}"),
-                              subtitle: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text("Date : ${trajet['date_heure'].toString().substring(0, 10)}"),
-                                  Text("Conducteur : $nomConducteur ${estVerifie ? '✅' : ''}"),
-                                ],
+                      return Card(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(8.0),
+                          child: Column(
+                            children: [
+                              ListTile(
+                                leading: const Icon(
+                                  Icons.directions_car,
+                                  color: Colors.blue,
+                                  size: 40,
+                                ),
+                                title: Text(
+                                  "${trajet['depart']} ➔ ${trajet['arrivee']}",
+                                ),
+                                subtitle: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      "Date : ${trajet['date_heure'].toString().substring(0, 10)}",
+                                    ),
+                                    Text(
+                                      "Conducteur : $nomConducteur ${estVerifie ? '✅' : ''}",
+                                    ),
+                                  ],
+                                ),
+                                trailing: Column(
+                                  mainAxisAlignment: MainAxisAlignment.center,
+                                  children: [
+                                    Text(
+                                      "${trajet['places_restantes']} places",
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        color: Colors.green,
+                                      ),
+                                    ),
+                                    Text("${trajet['frais']} DT"),
+                                  ],
+                                ),
                               ),
-                              trailing: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Text("${trajet['places_restantes']} places", style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.green)),
-                                  Text("${trajet['frais']} DT"),
-                                ],
+                              const SizedBox(height: 8),
+                              // BOUTON DE RÉSERVATION
+                              ElevatedButton.icon(
+                                onPressed: () => demanderPlace(trajet['id']),
+                                icon: const Icon(Icons.check),
+                                label: const Text('Demander une place'),
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.blue,
+                                  foregroundColor: Colors.white,
+                                ),
                               ),
-                            ),
-                          );
-                        },
-                      ),
+                            ],
+                          ),
+                        ),
+                      );
+                    },
+                  ),
           ),
         ],
       ),

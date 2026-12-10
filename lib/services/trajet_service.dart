@@ -14,7 +14,6 @@ class TrajetService {
     required double frais,
   }) async {
     try {
-      // On récupère l'utilisateur connecté (le conducteur)
       final user = supabase.auth.currentUser;
       if (user == null)
         return "Vous devez être connecté pour publier un trajet.";
@@ -45,6 +44,7 @@ class TrajetService {
     String? arrivee,
   }) async {
     try {
+      // ⚠️ LA JOINTURE EST ICI : on récupère aussi le nom et le statut du conducteur
       var query = supabase
           .from('trajets')
           .select('*, utilisateurs(nom, statut_verification)');

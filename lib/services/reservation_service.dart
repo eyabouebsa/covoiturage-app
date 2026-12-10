@@ -1,0 +1,126 @@
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+class ReservationService {
+  final SupabaseClient supabase = Supabase.instance.client;
+
+  // ==========================================
+  // 1. FAIRE UNE DEMANDE DE RÉSERVATION (Passager)
+  // ==========================================
+  Future<String?> demanderReservation({required String trajetId}) async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) return "Vous devez être connecté pour réserver.";
+
+      // Vérifier si le passager n'a pas déjà une demande en cours pour ce trajet
+      final existante = await supabase
+          .from('reservations')
+          .select()
+          .eq('trajet_id', trajetId)
+          .eq('passager_id', user.id)
+          .inFilter('statut', ['en_attente', 'acceptee'])
+          .maybeSingle();
+
+      if (existante != null) {
+        return "Vous avez déjà une demande en cours pour ce trajet.";
+      }
+
+      // Insérer la nouvelle demande
+      await supabase.from('reservations').insert({
+        'trajet_id': trajetId,
+        'passager_id': user.id,
+        'statut': 'en_attente', // Statut initial
+      });
+
+      return null; // Succès
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  // ==========================================
+  // 2. ANNULER UNE DEMANDE (Passager)
+  // ==========================================
+  Future<String?> annulerDemande(String reservationId) async {
+    try {
+      await supabase
+          .from('reservations')
+          .update({'statut': 'annulee'})
+          .eq('id', reservationId);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  // ==========================================
+  // 3. RÉCUPÉRER LES DEMANDES REÇUES (Conducteur)
+  // ==========================================
+  Future<List<Map<String, dynamic>>> getDemandesRecues(String trajetId) async {
+    try {
+      final data = await supabase
+          .from('reservations')
+          .select('*, utilisateurs(nom, telephone)')
+          .eq('trajet_id', trajetId)
+          .eq('statut', 'en_attente');
+      return data;
+    } catch (e) {
+      print("Erreur demandes reçues : $e");
+      return [];
+    }
+  }
+
+  // ==========================================
+  // 4. ACCEPTER UNE DEMANDE (Le décompte des places)
+  // ==========================================
+  Future<String?> accepterDemande({
+    required String reservationId,
+    required String trajetId,
+  }) async {
+    try {
+      // A. On récupère d'abord le trajet pour voir combien il reste de places
+      final trajet = await supabase
+          .from('trajets')
+          .select('places_restantes')
+          .eq('id', trajetId)
+          .single();
+
+      final placesRestantes = trajet['places_restantes'] as int;
+
+      // B. On vérifie qu'il reste bien des places
+      if (placesRestantes <= 0) {
+        return "Désolé, il n'y a plus de places disponibles pour ce trajet.";
+      }
+
+      // C. On accepte la demande (on change son statut)
+      await supabase
+          .from('reservations')
+          .update({'statut': 'acceptee'})
+          .eq('id', reservationId);
+
+      // D. On décrémente le nombre de places restantes du trajet
+      await supabase
+          .from('trajets')
+          .update({'places_restantes': placesRestantes - 1})
+          .eq('id', trajetId);
+
+      return null; // Succès
+    } catch (e) {
+      return e.toString();
+    }
+  }
+
+  // ==========================================
+  // 5. REFUSER UNE DEMANDE (Conducteur)
+  // ==========================================
+  Future<String?> refuserDemande(String reservationId) async {
+    try {
+      await supabase
+          .from('reservations')
+          .update({'statut': 'refusee'})
+          .eq('id', reservationId);
+      return null;
+    } catch (e) {
+      return e.toString();
+    }
+  }
+}
