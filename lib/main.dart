@@ -5,108 +5,32 @@ void main() async {
   // Obligatoire pour initialiser les services avant de lancer l'app
   WidgetsFlutterBinding.ensureInitialized();
 
-  // Initialisation de Supabase avec VOS clés
-  await Supabase.initialize(
-    url: 'https://pkccgbiqoomvjxompfto.supabase.co', // Votre URL
-    anonKey: 'sb_publishable_Yt1gx1k3CCxKo6qldJgS1Q_FuYNlAjG', // Votre clé (qui commence par sb_publishable_...)
-  );
-
-  runApp(const MyApp());
+void main() {
+  // Eya: Supabase.initialize(...) goes here once the keys are agreed.
+  runApp(const CovoiturageApp());
 }
 
-class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+class CovoiturageApp extends StatelessWidget {
+  const CovoiturageApp({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
-      title: 'Covoiturage',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
-        useMaterial3: true,
-      ),
-      home: const TestSupabasePage(),
-    );
-  }
-}
-
-class TestSupabasePage extends StatefulWidget {
-  const TestSupabasePage({super.key});
-
-  @override
-  State<TestSupabasePage> createState() => _TestSupabasePageState();
-}
-
-class _TestSupabasePageState extends State<TestSupabasePage> {
-  String _statusMessage = "Cliquez sur le bouton pour tester la connexion...";
-  bool _isLoading = false;
-
-  Future<void> testerConnexion() async {
-    setState(() {
-      _isLoading = true;
-      _statusMessage = "Connexion en cours...";
-    });
-
-    try {
-      // On essaie de récupérer les données de la table 'utilisateurs'
-      final data = await Supabase.instance.client
-          .from('utilisateurs')
-          .select()
-          .limit(1);
-
-      setState(() {
-        _statusMessage =
-            "✅ Connexion réussie ! La table 'utilisateurs' existe. Données : $data";
-      });
-    } catch (e) {
-      setState(() {
-        _statusMessage = "❌ Erreur : $e";
-      });
-    } finally {
-      setState(() {
-        _isLoading = false;
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Test Connexion Supabase'),
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-      ),
-      body: Center(
-        child: Padding(
-          padding: const EdgeInsets.all(20.0),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              const Icon(Icons.cloud_sync, size: 80, color: Colors.blue),
-              const SizedBox(height: 20),
-              Text(
-                _statusMessage,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 16),
-              ),
-              const SizedBox(height: 30),
-              if (_isLoading)
-                const CircularProgressIndicator()
-              else
-                ElevatedButton.icon(
-                  onPressed: testerConnexion,
-                  icon: const Icon(Icons.refresh),
-                  label: const Text('Tester la connexion à Supabase'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 20,
-                      vertical: 12,
-                    ),
-                  ),
-                ),
-            ],
-          ),
+    return MultiProvider(
+      providers: [
+        // SINGLE SWAP POINT: replace FakeTripRepository with
+        // SupabaseTripRepository() when Eya's version exists.
+        Provider<TripRepository>(create: (_) => FakeTripRepository()),
+        ChangeNotifierProvider(
+          create: (ctx) => TripsProvider(ctx.read<TripRepository>())..load(),
         ),
+      ],
+      child: MaterialApp(
+        title: 'Covoiturage',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        // Temporary start page until login (Eya) and home exist.
+        initialRoute: Routes.results,
+        onGenerateRoute: onGenerateRoute,
       ),
     );
   }
