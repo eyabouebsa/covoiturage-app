@@ -53,14 +53,10 @@ class AuthService {
     }
   }
 
-  // 3. DÉCONNEXION
-  Future<void> deconnexion() async {
-    await supabase.auth.signOut();
-  }
 
   // 4. VÉRIFIER SI L'UTILISATEUR EST CONNECTÉ
   bool get estConnecte => supabase.auth.currentUser != null;
-  
+
   // 5. RÉCUPÉRER L'UTILISATEUR ACTUEL (pour savoir son rôle)
   Future<Map<String, dynamic>?> getUserActuel() async {
     final user = supabase.auth.currentUser;
@@ -72,5 +68,33 @@ class AuthService {
         .eq('id', user.id)
         .single();
     return data;
+  }
+
+  // 6. RÉCUPÉRER LES INFOS DE L'UTILISATEUR CONNECTÉ (Pour l'écran Profil)
+  Future<Map<String, dynamic>?> getUtilisateurActuel() async {
+    try {
+      final user = supabase.auth.currentUser;
+      if (user == null) return null;
+
+      final data = await supabase
+          .from('utilisateurs')
+          .select()
+          .eq('id', user.id)
+          .single();
+      return data;
+    } catch (e) {
+      print("Erreur getUtilisateurActuel : $e");
+      return null;
+    }
+  }
+
+  // 7. DÉCONNEXION
+  Future<String?> deconnexion() async {
+    try {
+      await supabase.auth.signOut();
+      return null; // Succès
+    } catch (e) {
+      return e.toString();
+    }
   }
 }

@@ -4,6 +4,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'services/auth_service.dart';
 import 'services/trajet_service.dart';
 import 'services/reservation_service.dart';
+import 'login_page.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -27,7 +28,9 @@ class MyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
         useMaterial3: true,
       ),
-      home: const TestTrajetPage(),
+      home: const LoginPage(),
+      // ⚠️ AJOUTEZ CES ROUTES ICI
+      routes: {'/home': (context) => const TestTrajetPage()},
     );
   }
 }
@@ -200,7 +203,7 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
     );
   }
 
-  // 5. Voir MES réservations (Passager) <-- BIEN PLACÉE ICI
+  // 5. Voir MES réservations (Passager)
   Future<void> chargerMesReservations() async {
     final reservations = await _reservationService.getMesReservations();
     setState(() {
@@ -247,6 +250,63 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
             TextButton(
               onPressed: () => Navigator.pop(context),
               child: const Text('Fermer'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // 6. Afficher le profil et permettre la déconnexion
+  Future<void> afficherProfil() async {
+    final userData = await _authService.getUtilisateurActuel();
+
+    if (userData == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Aucun utilisateur connecté.'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Mon Profil'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text("Nom : ${userData['nom']}"),
+              Text("Email : ${userData['email']}"),
+              Text("Téléphone : ${userData['telephone'] ?? 'Non renseigné'}"),
+              Text("Rôle : ${userData['role']}"),
+              Text("Statut : ${userData['statut_verification']}"),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Fermer'),
+            ),
+            TextButton(
+              onPressed: () async {
+                await _authService.deconnexion();
+                Navigator.pop(context);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('✅ Déconnecté avec succès.'),
+                    backgroundColor: Colors.green,
+                  ),
+                );
+              },
+              child: const Text(
+                'Se déconnecter',
+                style: TextStyle(color: Colors.red),
+              ),
             ),
           ],
         );
@@ -304,6 +364,16 @@ class _TestTrajetPageState extends State<TestTrajetPage> {
                       label: const Text('Mes réservations'),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.teal,
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    // BOUTON MON PROFIL BIEN PLACÉ DANS LE WRAP
+                    ElevatedButton.icon(
+                      onPressed: _isLoading ? null : afficherProfil,
+                      icon: const Icon(Icons.person),
+                      label: const Text('Mon Profil'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.indigo,
                         foregroundColor: Colors.white,
                       ),
                     ),
