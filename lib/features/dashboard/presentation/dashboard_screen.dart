@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/app_navigation.dart';
 import '../../../core/widgets/app_responsive_layout.dart';
 import '../../auth/domain/auth_session.dart';
 import '../../auth/presentation/auth_providers.dart';
+import '../../profile/presentation/profile_screen.dart';
 import 'widgets/dashboard_available_rides.dart';
 import 'widgets/dashboard_hero.dart';
 import 'widgets/dashboard_placeholders.dart';
@@ -90,11 +92,6 @@ const _featureDetails = {
     message: 'Aucune conversation n’est affichée : la messagerie n’est pas encore migrée.',
     icon: Icons.chat_bubble_outline_rounded,
   ),
-  'profile': (
-    title: 'Profil et paramètres',
-    message: 'Les données de profil et les préférences persistantes ne sont pas encore migrées.',
-    icon: Icons.person_outline_rounded,
-  ),
 };
 
 class DashboardScreen extends ConsumerStatefulWidget {
@@ -116,7 +113,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       items: _desktopNavigationItems,
       compactItems: _mobileNavigationItems,
       selectedId: _selectedDestination,
-      onSelected: (id) => setState(() => _selectedDestination = id),
+      onSelected: (id) => _openDestination(context, id),
       footer: Text(
         'Les autres sections seront ajoutées progressivement.',
         style: Theme.of(context).textTheme.bodySmall
@@ -156,9 +153,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             ],
             const SizedBox(height: AppSpacing.lg),
             DashboardHero(
-              onFindRide: () => setState(() => _selectedDestination = 'find'),
-              onPublishRide: () =>
-                  setState(() => _selectedDestination = 'publish'),
+              onFindRide: () => context.push('/search'),
+              onPublishRide: () => context.push('/publier'),
             ),
             const SizedBox(height: AppSpacing.lg),
             const DashboardSectionPlaceholder(
@@ -177,7 +173,7 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   DashboardQuickActions(
-                    onSelect: (id) => setState(() => _selectedDestination = id),
+                    onSelect: (id) => _openDestination(context, id),
                   ),
                   const SizedBox(height: AppSpacing.lg),
                   const DashboardSectionPlaceholder(
@@ -195,7 +191,27 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     );
   }
 
+  void _openDestination(BuildContext context, String id) {
+    switch (id) {
+      case 'home':
+      case 'profile':
+        setState(() => _selectedDestination = id);
+      case 'find':
+        context.push('/search');
+      case 'publish':
+        context.push('/publier');
+      case 'reservations':
+        context.push('/mes-trajets?tab=passager');
+      case 'trips':
+        context.push('/mes-trajets?tab=conducteur');
+      default:
+        setState(() => _selectedDestination = id);
+    }
+  }
+
   Widget _buildFeaturePlaceholder(String id) {
+    if (id == 'profile') return const ProfileScreen();
+
     final details = _featureDetails[id];
     if (details == null) {
       return DashboardFeaturePlaceholder(

@@ -2,9 +2,9 @@
 
 ## Status and scope
 
-The foundation, Supabase integration layer, design system, email/password Auth experience, and dashboard presentation are implemented. The dashboard now has a read-only `trajets` repository for upcoming available rides; live access is blocked until its RLS migration is applied. The React audit found no authentication flow to migrate; the Auth UI is explicitly a new feature using the already-established Supabase primitives, not a recreation of existing React behavior. The original React application is unchanged. Search filters, publishing, booking, QR, messaging, and other data-backed feature workflows have not been implemented.
+The foundation, Supabase integration layer, design system, email/password Auth experience, dashboard, trip search and publishing, reservations, driver decisions, in-app notifications, and boarding-code verification are implemented. Reservation and publishing writes use authenticated RPCs; the reservation flow derives the driver through `trajets.conducteur_id`. The matching RPCs, notification table, RLS/grants, and Auth-to-`utilisateurs` synchronization must be installed in Supabase. The reservation foreign key requires `utilisateurs.id` to equal the Auth UUID. The React audit found no authentication flow to migrate; the Auth UI is explicitly a new feature using the already-established Supabase primitives, not a recreation of existing React behavior. The original React application is unchanged. Messaging and QR workflows have not been implemented.
 
-The React audit found a UI prototype with local/static data and no confirmed Supabase schema or authentication. The Flutter foundation now includes schema-independent Supabase Auth primitives, but no feature routes or workflows. It therefore does not encode inferred tables, fields, endpoints, policies, or workflows.
+The React audit found a UI prototype with local/static data and no confirmed Supabase schema or authentication. Flutter adds an email/password Auth flow and reads the supplied `trajets` and `utilisateurs` data contracts. Signup submits the full name as Auth metadata; the Supabase trigger creates or links the profile row using the Auth UUID. Messaging and QR workflows remain unimplemented.
 
 ## Runtime and dependencies
 
@@ -62,29 +62,18 @@ lib/
     utils/        Logging and cross-cutting utilities
     widgets/      Loading, error, and empty states
   features/
-    activity/
     auth/
     bookings/
     dashboard/
-    messaging/
     notifications/
     profile/
-    qr_generation/
-    qr_scanning/
-    ride_search/
     rides/
-    trip_publishing/
-      data/
-      domain/
-      presentation/
-  shared/
-    models/
-    services/
+    trajets/
 ```
 
-Each feature has `data/`, `domain/`, and `presentation/` folders. Empty feature folders are intentional scaffolding, not claims that a feature exists or is complete. Dashboard contains its presentation and navigation placeholders; it has no ride or activity data source.
+Implemented modules use `data/`, `domain/`, and `presentation/` where appropriate. Empty scaffold directories and `.gitkeep` placeholders were removed. The dashboard owns its navigation and remaining UI placeholders; ride and booking data access lives in `rides/` and `bookings/`.
 
-The modules reflect audited UI/workflows and the requested candidate feature list. `rides/` now contains the verified ride model/repository for dashboard discovery. Messaging and QR modules are reserved because those capabilities were specifically audited; the React source does not implement them.
+The modules reflect implemented workflows. `rides/` contains the ride model/repository used by dashboard discovery, search, and publication; `trajets/` contains the corresponding screens.
 
 ## Bootstrap and configuration
 
@@ -111,7 +100,8 @@ The publishable key is designed to be client-visible; it is not a service-role k
 - `AuthSession` intentionally excludes access/refresh tokens. Supabase Flutter retains and refreshes the session using its SDK-managed local storage.
 - `authSessionProvider` streams session snapshots from Supabase auth state events; `currentAuthSessionProvider` reads the SDK's current session snapshot.
 - Sign-up may return a user without a session when email confirmation is required; `AuthResult.sessionEstablished` represents that difference without assuming the project's confirmation settings.
-- `/auth` provides email/password sign-in, sign-up, and password-reset email. `/account` displays the current session and supports sign-out. No profile metadata or password-strength rule is invented.
+- `/auth` provides email/password sign-in, sign-up, and password-reset email. Sign-up forwards the entered full name as `user_metadata.nom`. Sign-out is available from the dashboard's top account menu; the bottom Profile destination opens the profile screen. No password-strength rule is invented.
+- The dashboard reads `utilisateurs.nom` for the authenticated user and falls back to the session email/phone if no profile name is available. It does not write profile data; signup persistence is expected to be handled by the existing Supabase project.
 - The public Auth settings endpoint reports email authentication enabled, sign-up enabled, and email auto-confirm enabled. Redirect URLs and a real sign-in/sign-up/password-reset round trip have not been verified. The UI handles the repository's `sessionEstablished` outcome without assuming confirmation behavior.
 
 ## State and routing
@@ -119,7 +109,7 @@ The publishable key is designed to be client-visible; it is not a service-role k
 - Riverpod is the composition and state-management mechanism. `ProviderScope` is installed at the root.
 - The `GoRouter` instance is provided from `appRouterProvider` and disposed with its provider.
 - `/auth` is the initial location. The router refreshes on `authSessionProvider` changes and keeps the login screen in a session-check state until restoration completes.
-- Unauthenticated users are redirected to `/auth` from `/` and `/account`. Authenticated users are redirected from `/auth` to `/`; `/account` remains available for account and sign-out actions.
+- Unauthenticated users are redirected to `/auth` from `/`. Authenticated users are redirected from `/auth` to `/`.
 - Supabase auth-state events, including a cleared or expired session, redirect dashboard access back to `/auth`.
 - Missing configuration or a session-check error does not unlock the dashboard; the login screen displays the error and remains available.
 
@@ -159,10 +149,11 @@ Error states take explicit user-facing messages; retry is optional and must be w
 - `test/app_test.dart` verifies login-first startup, session-restoration loading, authenticated dashboard startup, and unauthenticated route redirection.
 - `test/design_system_test.dart` covers theme identity, button interaction, input entry, and bottom-navigation selection.
 - `test/auth_feature_test.dart` covers Auth errors, email-confirmation signup, sign-in/sign-out navigation, session-expiration redirection, password-reset feedback, form validation, and missing configuration.
+- Booking and notification tests cover reservation RPC contracts, model mapping, and boarding-code payloads.
 - Add focused unit tests for feature domain rules and repository mapping as real behavior is introduced.
 - Add widget tests for loading/empty/error/success presentation and navigation.
 - Integration tests that contact Supabase require an explicitly configured test project and safe test data; never point them at production by default.
 
 ## Database and security boundary
 
-The project URL and client publishable key are configured. The owner supplied a five-table schema; the Flutter app uses only verified `trajets` columns for the dashboard preview and `utilisateurs` for profile synchronization. Local migrations define profile and read-only ride access but are not applied. Other data access remains blocked until its RLS/business contract is defined. Never copy React mock fields into database models or claim live access without testing against Supabase.
+The project URL and client publishable key are configured. The Flutter app reads verified `trajets` and `reservations` fields and looks up `utilisateurs.id` using the authenticated user's UUID. Reservation, publishing, driver decision, and boarding verification writes call security-definer RPCs that derive identity from `auth.uid()`. The booking workflow also requires the recipient-scoped `notifications` table. Ensure the corresponding RPCs, profile synchronization, and RLS/grants are installed and verified in Supabase before relying on these operations.

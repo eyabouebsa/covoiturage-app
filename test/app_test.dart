@@ -52,7 +52,9 @@ void main() {
     },
   );
 
-  testWidgets('authenticated startup opens the dashboard', (tester) async {
+  testWidgets('authenticated startup shows the name loaded from profile', (
+    tester,
+  ) async {
     const session = AuthSession(
       user: AuthUser(
         id: 'user-1',
@@ -65,6 +67,32 @@ void main() {
         overrides: [
           authSessionProvider.overrideWith((ref) => Stream.value(session)),
           profileRepositoryProvider.overrideWithValue(FakeProfileRepository()),
+        ],
+        child: const WassalniApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Yalla, on partage\nla route.'), findsOneWidget);
+    expect(find.text('Rider'), findsOneWidget);
+    expect(find.text('rider@example.com'), findsNothing);
+  });
+
+  testWidgets('dashboard opens when a profile row is missing', (tester) async {
+    const session = AuthSession(
+      user: AuthUser(
+        id: 'user-without-profile',
+        email: 'rider@example.com',
+        isAnonymous: false,
+      ),
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authSessionProvider.overrideWith((ref) => Stream.value(session)),
+          profileRepositoryProvider.overrideWithValue(
+            FakeProfileRepository(profile: null),
+          ),
         ],
         child: const WassalniApp(),
       ),

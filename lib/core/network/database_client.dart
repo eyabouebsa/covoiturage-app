@@ -16,6 +16,6 @@ final class SupabaseDatabaseClient implements DatabaseClient {
 
   @override
   Future<Object?> rpc(String function, {Map<String, dynamic>? params}) async {
-    return await _client.rpc(function, params: params);
+    return await _client.rpc<dynamic>(function, params: params);
   }
 }

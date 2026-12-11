@@ -209,10 +209,6 @@ void main() {
 
     await tester.tap(find.byTooltip('Compte'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Mon compte'));
-    await tester.pumpAndSettle();
-    expect(find.text('person@example.com'), findsOneWidget);
-
     await tester.tap(find.text('Se déconnecter'));
     await tester.pumpAndSettle();
 
@@ -283,41 +279,6 @@ void main() {
         find.text('Supabase is not configured for this application.'),
         findsNWidgets(2),
       );
-    },
-  );
-
-  testWidgets(
-    'authenticated user with no profile completes it using the Auth UUID',
-    (tester) async {
-      const session = AuthSession(
-        user: AuthUser(
-          id: 'auth-user-42',
-          email: 'legacy@example.com',
-          isAnonymous: false,
-        ),
-      );
-      final repository = FakeProfileRepository(profile: null);
-      await tester.pumpWidget(
-        ProviderScope(
-          overrides: [
-            authSessionProvider.overrideWith((ref) => Stream.value(session)),
-            profileRepositoryProvider.overrideWithValue(repository),
-            appConfigProvider.overrideWithValue(_configuredAppConfig),
-          ],
-          child: const WassalniApp(),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Complétez votre profil'), findsOneWidget);
-      await _enterFormText(tester, 0, 'Legacy Rider');
-      await tester.ensureVisible(find.text('Enregistrer mon profil'));
-      await tester.tap(find.text('Enregistrer mon profil'));
-      await tester.pumpAndSettle();
-
-      expect(repository.completedForUserId, 'auth-user-42');
-      expect(repository.completedName, 'Legacy Rider');
-      expect(find.text('Yalla, on partage\nla route.'), findsOneWidget);
     },
   );
 }

@@ -1,7 +1,6 @@
 import '../../../core/errors/app_exception.dart';
 import '../../../core/errors/supabase_error_mapper.dart';
 import '../../../core/network/database_client.dart';
-import '../../auth/domain/auth_session.dart';
 import '../domain/profile_repository.dart';
 import '../domain/user_profile.dart';
 import 'utilisateur_profile_mapper.dart';
@@ -27,36 +26,6 @@ final class SupabaseProfileRepository implements ProfileRepository {
         );
       }
       return UtilisateurProfileMapper.fromRow(result);
-    } on AppException {
-      rethrow;
-    } catch (error) {
-      throw SupabaseErrorMapper.map(error);
-    }
-  }
-
-  @override
-  Future<void> completeMyProfile({
-    required AuthSession session,
-    required String name,
-  }) async {
-    final normalizedName = name.trim();
-    if (normalizedName.isEmpty) {
-      throw const DatabaseAppException(
-        'A name is required to complete the profile.',
-        code: 'PROFILE_NAME_REQUIRED',
-      );
-    }
-    if (session.user.email == null || session.user.email!.trim().isEmpty) {
-      throw const AuthenticationAppException(
-        'A verified email is required to complete this profile.',
-      );
-    }
-
-    try {
-      await _database.rpc(
-        'wassalni_complete_my_profile',
-        params: {'p_nom': normalizedName},
-      );
     } on AppException {
       rethrow;
     } catch (error) {

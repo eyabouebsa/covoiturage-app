@@ -74,7 +74,7 @@ class DashboardQuickActions extends StatelessWidget {
       _DashboardAction(
         id: 'find',
         title: 'Trouver un trajet',
-        hint: 'La recherche arrive dans une prochaine étape.',
+        hint: 'Recherchez des trajets disponibles.',
         icon: Icons.search_rounded,
         color: AppColors.primary,
         foreground: AppColors.primaryForeground,
@@ -82,7 +82,7 @@ class DashboardQuickActions extends StatelessWidget {
       _DashboardAction(
         id: 'publish',
         title: 'Publier un trajet',
-        hint: 'La publication n’est pas encore connectée.',
+        hint: 'Proposez vos places aux passagers.',
         icon: Icons.add_circle_outline_rounded,
         color: AppColors.ink,
         foreground: AppColors.inkForeground,
@@ -90,7 +90,7 @@ class DashboardQuickActions extends StatelessWidget {
       _DashboardAction(
         id: 'reservations',
         title: 'Mes réservations',
-        hint: 'Les réservations ne sont pas encore migrées.',
+        hint: 'Consultez vos demandes existantes.',
         icon: Icons.calendar_month_rounded,
         color: AppColors.lilac,
         foreground: AppColors.lilacForeground,

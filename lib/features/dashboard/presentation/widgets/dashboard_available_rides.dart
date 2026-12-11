@@ -7,6 +7,7 @@ import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_empty_state.dart';
 import '../../../../core/widgets/app_error_state.dart';
 import '../../../../core/widgets/app_loading_state.dart';
+import '../../../bookings/presentation/ride_reservation_sheet.dart';
 import '../../../rides/domain/available_ride.dart';
 import '../dashboard_ride_provider.dart';
 
@@ -48,7 +49,10 @@ class DashboardAvailableRides extends ConsumerWidget {
                 : Column(
                     children: [
                       for (var index = 0; index < rides.length; index++) ...[
-                        _AvailableRideTile(ride: rides[index]),
+                        _AvailableRideTile(
+                          ride: rides[index],
+                          onTap: () => _reserveRide(context, ref, rides[index]),
+                        ),
                         if (index < rides.length - 1)
                           const Divider(height: AppSpacing.lg),
                       ],
@@ -59,44 +63,70 @@ class DashboardAvailableRides extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _reserveRide(
+    BuildContext context,
+    WidgetRef ref,
+    AvailableRide ride,
+  ) async {
+    final reserved = await showRideReservationSheet(context, ride);
+    if (!context.mounted || reserved != true) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Votre demande de réservation a été envoyée.'),
+      ),
+    );
+    ref.invalidate(dashboardAvailableRidesProvider);
+  }
 }
 
 class _AvailableRideTile extends StatelessWidget {
-  const _AvailableRideTile({required this.ride});
+  const _AvailableRideTile({required this.ride, required this.onTap});
 
   final AvailableRide ride;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Icon(Icons.route_outlined, color: AppColors.primary),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${ride.departure}  →  ${ride.destination}',
-                style: Theme.of(context).textTheme.titleMedium,
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppRadii.small),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.route_outlined, color: AppColors.primary),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '${ride.departure}  →  ${ride.destination}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.xxs),
+                  Text(
+                    '${_formatDate(ride.departureAt)} · '
+                    '${ride.availableSeats} places disponibles',
+                    style: Theme.of(context).textTheme.bodySmall
+                        ?.copyWith(color: AppColors.mutedForeground),
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                '${_formatDate(ride.departureAt)} · '
-                '${ride.availableSeats} places disponibles',
-                style: Theme.of(context).textTheme.bodySmall
-                    ?.copyWith(color: AppColors.mutedForeground),
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+            Text(
+              _formatFee(ride.fee),
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(width: AppSpacing.xs),
+            const Icon(Icons.chevron_right_rounded),
+          ],
         ),
-        const SizedBox(width: AppSpacing.sm),
-        Text(
-          _formatFee(ride.fee),
-          style: Theme.of(context).textTheme.titleMedium,
-        ),
-      ],
+      ),
     );
   }
 
